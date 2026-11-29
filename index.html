@@ -88,6 +88,12 @@ table.md td.dot{text-align:center;color:var(--orange);font-size:1.1em;} table.md
 .band-lbl{font-family:'DM Sans',sans-serif;font-weight:700;font-size:10.5px;letter-spacing:2px;fill:var(--text3);}
 .sprite{display:none;}
 footer{margin-top:1.5rem;font-size:0.85rem;color:var(--text3);}
+
+#slideNav{position:fixed;right:clamp(10px,1.4vw,22px);top:50%;transform:translateY(-50%);z-index:110;display:flex;flex-direction:column;gap:10px;}
+.snav{width:46px;height:46px;border-radius:50%;background:var(--surface);border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);box-shadow:0 2px 10px rgba(0,0,0,0.08);transition:color .2s,border-color .2s,box-shadow .2s,opacity .2s;padding:0;}
+.snav:hover{color:var(--orange);border-color:var(--orange);box-shadow:0 4px 16px rgba(0,0,0,0.14);}
+.snav svg{width:22px;height:22px;}
+.snav[disabled]{opacity:0.28;pointer-events:none;box-shadow:none;}
 </style>
 </head>
 <body>
@@ -109,6 +115,10 @@ footer{margin-top:1.5rem;font-size:0.85rem;color:var(--text3);}
   <div class="nav-sep"></div>
   <span class="nav-sub">Cas d'usage IA agentique · fiches de qualification</span>
 </nav>
+<div id="slideNav">
+  <button class="snav" id="navPrev" title="Fiche précédente" aria-label="Fiche précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button>
+  <button class="snav" id="navNext" title="Fiche suivante" aria-label="Fiche suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
 <aside class="side"><div class="side-lbl">Enjeux</div><div class="tabs"><button class="tab on" data-tab="index">Index<span class="qn">13</span></button><button class="tab" data-tab="socle">Socle technique<span class="qn">commun</span></button><button class="tab sep" data-tab="croissance">R · Relais de croissance<span class="qn">F2, F8</span></button><button class="tab" data-tab="client">E · Expérience client<span class="qn">F1, F4</span></button><button class="tab" data-tab="people">P · People<span class="qn">F9</span></button><button class="tab" data-tab="efficiency">E · Efficiency<span class="qn">F10</span></button><button class="tab" data-tab="resilience">R · Resilience<span class="qn">F11</span></button><button class="tab" data-tab="social">E · Environnement / Social<span class="qn">F12</span></button><button class="tab" data-tab="securite">S · Sécurité<span class="qn">F13</span></button><button class="tab" data-tab="regulateur">Régulateur (ART)<span class="qn">F3, F5, F7</span></button><button class="tab" data-tab="fiscal">Fiscal<span class="qn">F6</span></button></div></aside>
 <section class="page" data-tab="index">
   <div class="ch-label">Orange Cameroun · Cas d'usage IA agentique</div>
@@ -206,7 +216,7 @@ function show(id, anchor){
   tabs.forEach(t=>t.classList.toggle('on', t.dataset.tab===id));
   pages.forEach(p=>p.hidden = p.dataset.tab!==id);
   if(anchor){const a=document.getElementById(anchor); if(a){a.classList.add('open'); a.scrollIntoView();}} else {window.scrollTo(0,0);}
-  history.replaceState(null,'','#'+(anchor||id));
+  history.replaceState(null,'','#'+(anchor||id)); if(typeof updateArrows==='function') updateArrows();
 }
 tabs.forEach(t=>t.addEventListener('click',()=>show(t.dataset.tab)));
 document.querySelectorAll('.cap').forEach(c=>c.addEventListener('click',()=>show(c.dataset.go)));
@@ -214,6 +224,31 @@ document.querySelectorAll('.qa-head').forEach(h=>h.addEventListener('click',e=>{
 document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>b.closest('.page').querySelectorAll('article.qa').forEach(a=>a.classList.toggle('open', b.dataset.act==='open'))));
 document.querySelectorAll('tr.row').forEach(r=>r.addEventListener('click',()=>show(r.dataset.tab, r.dataset.f)));
 const h=location.hash.slice(1);
+
+// side arrows: previous / next fiche across pages, in menu order
+const cards=[...document.querySelectorAll('article.qa[id^="f"]')];
+const prevBtn=document.getElementById('navPrev'), nextBtn=document.getElementById('navNext');
+function currentIndex(){
+  const page=pages.find(p=>!p.hidden); if(!page) return -1;
+  const open=[...page.querySelectorAll('article.qa.open')];
+  if(open.length) return cards.indexOf(open[0]);
+  const first=page.querySelector('article.qa[id^="f"]');
+  return first ? cards.indexOf(first)-1 : -1;
+}
+function goTo(i){
+  if(i<0||i>=cards.length) return;
+  const a=cards[i], page=a.closest('.page');
+  tabs.forEach(t=>t.classList.toggle('on', t.dataset.tab===page.dataset.tab));
+  pages.forEach(p=>p.hidden = p!==page);
+  page.querySelectorAll('article.qa.open').forEach(x=>x.classList.remove('open'));
+  a.classList.add('open'); a.scrollIntoView({block:'start'});
+  history.replaceState(null,'','#'+a.id); updateArrows();
+}
+function updateArrows(){ const i=currentIndex(); prevBtn.disabled = i<=0; nextBtn.disabled = i>=cards.length-1; }
+prevBtn.addEventListener('click',()=>goTo(currentIndex()-1));
+nextBtn.addEventListener('click',()=>goTo(currentIndex()+1));
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea')) return; if(e.key==='ArrowDown'||e.key==='PageDown'){e.preventDefault(); goTo(currentIndex()+1);} if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault(); goTo(currentIndex()-1);} });
+document.addEventListener('click',()=>setTimeout(updateArrows,0)); updateArrows();
 if(h){const el=document.getElementById(h); if(el&&el.closest('.page')) show(el.closest('.page').dataset.tab, el.tagName==='ARTICLE'?h:null); else if(tabs.some(t=>t.dataset.tab===h)) show(h);}
 </script>
 </body>
